@@ -53,11 +53,17 @@
 - **База получает исправления выпуском.** Исправление nginx или Alpine доходит до среды новым
   выпуском: `pnpm release` берёт текущий digest тега базы, образ прошлого выпуска его не получает.
 
-## Секреты не в репозитории
+## Секреты не в репозитории и защита форка
 
-Шаблон не содержит реальных секретов. `.env.example` / `.env.local.example` —
-закоммичены с placeholder'ами; `.env`, `.env.local`, `.env.*` — gitignored и в контекст
-сборки образа не попадают. Access-token живёт в httpOnly-cookie на стороне бэка, не в
-localStorage/sessionStorage. Sentry DSN public by design — безопасно в runtime config; всё
-остальное не-public в `window.__APP_CONFIG__` не пишем. Если случайно
-закоммитил секрет в свой форк — ротируй его и вычисти историю.
+Шаблон не содержит реальных секретов. `.env.example` и `.env.local.example` закоммичены с
+безопасными значениями по умолчанию; `.env`, `.env.local`, `.env.*`, `.agent-session*`, `*.pem`,
+`*.key` исключены в `.gitignore`, заблокированы для чтения и правки в `.claude/settings.json`
+(`permissions.deny`), отсекаются хуком `pre-push` и проверяются `gitleaks` (`.gitleaks.toml`), а в
+контекст сборки образа не попадают через `.dockerignore`. В форках remote `template` подключается с
+`--no-tags` и закрытым push (`git remote set-url --push template no_push`), чтобы закрытый код
+проекта случайно не ушёл в публичный шаблон.
+
+Access-token живёт в httpOnly-cookie на стороне бэкенда (same-origin `/api`), не в
+`localStorage`/`sessionStorage`. Sentry DSN публичен по устройству и безопасен в runtime config;
+непубличные данные в `window.__APP_CONFIG__` и `import.meta.env.VITE_*` не передаются. Если секрет
+случайно попал в коммит форка — немедленно ротируй его и вычисти историю.

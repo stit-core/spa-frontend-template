@@ -32,6 +32,7 @@
     "analyze": "vite build --mode analyze",
     "accept:image": "sh scripts/accept-image.sh",
     "release": "sh scripts/release.sh",
+    "template:update": "bash scripts/template-update.sh",
     "prepare": "lefthook install"
   },
   "dependencies": {

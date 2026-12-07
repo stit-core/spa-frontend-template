@@ -6,9 +6,10 @@ TanStack Router (file-based) + Query + Form / Zustand / Zod 4 (рукописн�
 Lingui 5 runtime-only i18n / Sentry по DSN + web-vitals /
 Biome 2 + ESLint 9 + Steiger / Vitest 4 + Playwright / pnpm 10 / lefthook.
 
-Этот файл — **ядро (always-on) + роутер**. Детали — в `docs/`, контекстные
-правила — в `.claude/rules/` (подгружаются по `paths`, когда читаешь файл их темы;
-`forward-only` — всегда), процедуры — в `.claude/skills/`.
+Этот файл (`CLAUDE.md`, симлинк `AGENTS.md -> CLAUDE.md`) — **ядро (always-on) + роутер** для
+ИИ-агентов (`Claude Code, Codex, Antigravity`). Детали — в `docs/`, контекстные правила — в
+`.claude/rules/` (симлинки `.agents/rules/`, подгружаются по `paths`, когда читаешь файл их темы;
+`forward-only` — всегда), процедуры — в `.claude/skills/` (симлинки `.agents/skills/`).
 Карта документации — `docs/README.md`.
 
 ## Точка входа
@@ -20,40 +21,68 @@ Biome 2 + ESLint 9 + Steiger / Vitest 4 + Playwright / pnpm 10 / lefthook.
   продумывается в `<org>/strategy`, затем сессия корня (или её фоновый агент)
   приходит сюда, в `frontend/`, с задачей или фазой программы. Сквозная задача —
   программа в `.claude/plans/` хаба `<org>/infra`; её фаза ведётся планом здесь
-  (`/plan`, `parent: infra:<slug>`). Итог работы здесь — образ в registry
-  (`/release`); выкатка тега — только через хаб (`make bump`);
-- **прямым заходом** (сессия в папке репо) — нормальный режим; то, что задевает
-  соседей, уходит handoff-блоком для хаба `<org>/infra` (его печатает `/release`:
-  новый образ, новые runtime-ключи env), изменение дизайна — в `<org>/strategy` его
-  скиллами.
+  (`/plan`, `parent: infra:<slug>`). Итог работы здесь — образ в реестре
+  (`/release`); выкатка через хаб — только командой `make bump`;
+- **прямым заходом** (сессия в папке репо) — штатный режим; всё, что затрагивает
+  окружение и соседей, оформляется блоком `=== INFRA HANDOFF ===` для хаба `<org>/infra`
+  (`/infra-handoff` по ходу задачи и `/release` при выпуске образа: новый образ, runtime-ключи env,
+  политика CSP, маршруты edge), а уточнения экранов и дизайна — в `<org>/strategy` его скиллами.
 
 Дальше:
 
 - **`/smartdev`** — сводка состояния и следующий шаг. Запускай в начале сессии и
   после `/clear`.
-- **Свежий форк шаблона** — путь `docs/getting-started.md`: форк → `/init-service` →
-  проектирование стека (FSD-карта — в `<org>/strategy`) → `/de-template` → свой проект.
+- **Свежий форк шаблона** — путь `docs/getting-started.md`: форк + remote `template` (`no_push`) →
+  `/init-service` → проектирование стека (экраны, макет и FSD-карта — в `<org>/strategy`) →
+  `/de-template` → свой проект; штатное обновление обвязки — `/upgrade` (`pnpm template:update`).
 - **Planning-first.** Содержательное изменение идёт через план — файл в
-  `.claude/plans/` (skill `/plan`: критерии приёмки, шаги с проверками, «Где мы
+  `.claude/plans/` (скилл `/plan`: критерии приёмки, шаги с проверками, «Где мы
   сейчас» для продолжения после `/clear`); бэклог — `.claude/plans/backlog.md`.
-  Прямая правка — только truly-atomic и багфиксы.
+  Прямая правка — только truly-atomic; багфикс и разбор красного шага гейта — строго через
+  `/triage-failure` (воспроизводящий тест → раскрутка до первопричины → фикс).
 
 ## Проектирование первично, код вторичен
 
-**FSD-карта проектируется в соседнем `<org>/strategy`** (форк
-`business-strategy-template`): слой `docs/projects/<slug>/fsd/<surface>/` —
-карта слайсов (entities · features · pages · widgets · app · shared-*),
-восходящая к рабочим историям, экранам и доменам; там её ведёт его `/fsd-deep-dive`.
-Этот репо её **читает** (cross-repo, read-only): `/scaffold` и `/de-template`
-разворачивают stable-записи в код и сами выводят `src/<layer>/<slice>/` из
-kind + slug. Артефакты платформы — локальные `docs/stack/` (8 kinds). Код
-пишется/генерируется по артефактам, не наоборот. Reference-слайсы
-`features/auth`, `pages/profile`, `pages/todos`, `features/theme` — учебные
-образцы: изучить, потом удалить под свой проект (через `/de-template`).
+**Кабинетная поверхность (`web` рода `app`, `admin`, `desktop`, `embed`) проектируется в соседнем
+`<org>/strategy`** (форк `business-strategy-template`): экраны и ключи текстов
+`screens/<surface>/` (`map.md`, `texts.md`), пакет дизайна `design/` (`system.tokens.json`,
+`design/<surface>/ready.yaml`), голос продукта `voice*.yaml` и — строго после принятого макета —
+FSD-карта `docs/projects/<slug>/fsd/<surface>/` (entities · features · pages · widgets · app ·
+shared-*, ведёт `/fsd-deep-dive`). Этот репо читает их **только на чтение**: `/scaffold` и
+`/de-template` разворачивают `stable`-записи в код и сами выводят `src/<layer>/<slice>/` из
+kind + slug. С бэкендом (`../backend`, `go-backend-template`) кабинет общается по same-origin `/api`
+и сверяет схемы со снимком `openapi.json` на теге релиза. Артефакты платформы — локальные
+`docs/stack/` (8 kinds). Код пишется по артефактам, не наоборот. Reference-слайсы `features/auth`,
+`pages/profile`, `pages/todos`, `features/theme` (`.template/face`) — учебные образцы: изучить,
+затем удалить под свой проект через `/de-template`.
 
-Резолв соседа — sibling-checkout в корне проекта: поля `project-slug` / `strategy-path`
-(дефолт `../strategy`) / `surface` в `docs/stack/service.md`. Соседа нет —
-скиллы печатают next-step, не падают.
+Поиск соседа — соседняя рабочая копия в корне проекта: поля `project-slug` / `strategy-path`
+(по умолчанию `../strategy`) / `surface` в `docs/stack/service.md`. Соседа нет —
+скиллы подсказывают следующий шаг и не падают.
+
+## Дотошность и гигиена
+
+- **Глубокое многошаговое мышление до действий.** Краткость относится только к ответам человеку,
+  никогда — к внутреннему размышлению (`thinking`). Перед планом, архитектурным выбором, правкой
+  кода, командами и спавном субагентов прокручивай систему целиком: слои FSD, альтернативы,
+  контрпримеры, гонки запросов/мутаций и краевые состояния до полной непротиворечивости.
+- **Верификация реального поведения и граничных режимов.** Не останавливайся на первой правдоподобной
+  гипотезе или формально зелёной сборке. Проверяй живой контур (`apiClient → fetch → MSW`,
+  prod-сборку, nginx-образ) и граничные режимы: холодный старт с пустым `config.js`, перезагрузку
+  страницы, пустые и невалидные ответы API (отказ Zod-схемы), сетевые ошибки и истечение сессии
+  (`401`/обновление/сброс с очисткой кеша), конкурентные мутации и доступность (`axe`) в обеих темах.
+- **Сверка сквозь все слои до первопричины.** Перепроверяй допущения и контракты сквозь весь контур
+  (`strategy`: экраны, тексты, токены, FSD-карта ↔ Zod-схемы и UI ↔ MSW-сиды и `openapi.json`
+  бэкенда ↔ `docker/nginx-entrypoint.sh`, CSP и `compose/frontend.yml` хаба). При расхождении
+  раскручивай первопричину до конца и подтверждай эффект полным `pnpm check`.
+- **Чистая архитектура и запрет правок мимо Git.** При замене решения удаляй мёртвый код, старые
+  стили/токены, дубли доков и устаревшие блоки мутаций тем же коммитом. Продуктовые и экранные
+  изменения сначала фиксируются в `strategy/`, инфраструктурные (включая контейнеры с явным
+  `mem_limit` на VPS со стандартом `zram` `zstd`) — в коде и хабе `infra/`; ручные хотфиксы по SSH
+  мимо Git запрещены.
+- **Чистота консоли/логов и уборка за собой.** Перед закрытием задачи убеждайся в отсутствии тихих
+  ошибок консоли браузера, необработанных промисов, нарушений CSP и `WARN`/`ERROR` в логах контейнера;
+  временные файлы, пробные сборки, контейнеры и отработанные `git worktree` гарантированно убирай.
 
 ## Команды
 
@@ -64,10 +93,12 @@ kind + slug. Артефакты платформы — локальные `docs/
 | `pnpm dev` | Vite dev-server, mock-режим по умолчанию |
 | `pnpm build` | Vite prod build |
 | `pnpm test` | Vitest с покрытием |
-| `pnpm test:e2e` | браузерный дым Playwright по prod-сборке — после `pnpm build`; шаг гейта |
-| `pnpm mutate` | мутационный прогон по `scripts/mutants.txt`, вне гейта; новая логика — свои блоки тем же коммитом (rule `tests-pipeline`) |
+| `pnpm test:e2e` | браузерный смоук Playwright по prod-сборке — после `pnpm build`; шаг гейта |
+| `pnpm mutate` | мутационный прогон по `scripts/mutants.txt`, вне гейта; новая логика — свои блоки тем же коммитом (правило `tests-pipeline`) |
 | `pnpm steiger` | архитектурный линтер FSD |
 | `pnpm gen` | дерево маршрутов `src/app/router/routeTree.gen.ts` по `src/pages` (TanStack Router CLI) |
+| `pnpm accept:image` | машинная приёмка Docker-образа (rootless, read-only, валидация env, CSP, кеш) |
+| `pnpm template:update` | перенос обновлений обвязки шаблона в форк по `.template/paths` (скилл `/upgrade`) |
 | `pnpm check` | **гейт** — состав ниже |
 
 Перед claim «готово» / push — **`pnpm check`** (его же гоняет pre-push — на пушимом коммите в свежей рабочей
@@ -98,29 +129,31 @@ kind + slug. Артефакты платформы — локальные `docs/
 Claim «готово» и коммит — только когда:
 - `pnpm check` зелёный: CI нет, этот гейт (его же гоняет pre-push на пушимом коммите) — единственная
   проверка изменения;
-- новое поведение закрыто тестом по виду кода (rule `tests-pipeline`), новая логика — блоками мутаций, путь
-  пользователя — сценарием дыма `e2e/smoke.spec.ts`, тем же коммитом;
+- новое поведение закрыто тестом по виду кода (правило `tests-pipeline`) включая граничные режимы,
+  новая логика — блоками мутаций, путь пользователя — сценарием смоука `e2e/smoke.spec.ts`, а старый
+  мёртвый код и временные файлы убраны тем же коммитом;
+- в консоли браузера и логах прогона нет тихих ошибок, неперехваченных запросов и нарушений CSP;
 - сменилась конвенция — правило, скилл и доки о ней обновлены тем же коммитом; новое правило гейта приходит с
   нарушением в `.gate-fixtures/` и строкой `expected.json`;
-- вход, сессия, охрана маршрутов, runtime-config — ещё `/security-review`; задета инфра-поверхность (образ, ключ
-  env) — handoff для хаба (`/release`).
+- вход, сессия, охрана маршрутов, runtime-config — проверка безопасности; задета инфра-поверхность
+  (образ, ключ env, CSP, маршрут edge) — handoff для хаба (`/infra-handoff`, `/release`).
 
 ## Карта: где что
 
 | Тема | Где |
 |---|---|
-| Архитектура FSD, слои, public API | `docs/reference/architecture.md` + rule `fsd-architecture` |
-| Экосистема: 8 шаблонов + 2 библиотеки, корень проекта и соседи, когда SPA / когда сайт, контракты, флоу (из корня проекта или прямой заход) | `docs/reference/ecosystem.md` |
-| Observability (Sentry, web-vitals) | `docs/reference/observability.md` |
-| Deployment (Dockerfile, nginx, runtime config) | `docs/reference/deployment.md` |
-| Тесты | rule `tests-pipeline` |
-| env, секреты, runtime config | rule `env-local` |
-| UI-компоненты (свои, на собственном токен-слое) | rule `shared-ui` |
+| Архитектура FSD, слои, public API | `docs/reference/architecture.md` + правило `fsd-architecture` |
+| Экосистема: 8 шаблонов + 2 библиотеки, корень проекта и соседи, когда SPA / когда сайт, контракты, флоу | `docs/reference/ecosystem.md` |
+| Наблюдаемость (Sentry, web-vitals) | `docs/reference/observability.md` |
+| Контракт образа и выкатка (Dockerfile, nginx, runtime config, CSP) | `docs/reference/deployment.md` |
+| Тесты, граничные режимы и мутации | правило `tests-pipeline` |
+| env, секреты, runtime config | правило `env-local` |
+| UI-компоненты (свои, на собственном токен-слое) | правило `shared-ui` |
 | FSD-карта (8 kinds, cross-repo) | `../strategy/docs/projects/<slug>/fsd/<surface>/` (канон слоя — `../strategy/docs/projects/_template/fsd/README.md`) |
 | Stack-артефакты (8 kinds) | `docs/stack/README.md` |
 | Путь потребителя шаблона: форк → свой проект | `docs/getting-started.md` |
-| Устройство `.claude`-системы (правила, скиллы, план, state) | `docs/contributing.md` |
-| Forward-only, комментарии | rules `forward-only`, `comments` |
+| Устройство `.claude`/`.agents`-обвязки и `.template/` | `docs/contributing.md`, `CONTRIBUTING.md` |
+| Forward-only, чистота без хвостов, комментарии | правила `forward-only`, `comments` |
 
 ## Стиль кода (инварианты)
 
@@ -147,13 +180,13 @@ Claim «готово» и коммит — только когда:
   re-exports, без `export *`
 - **UI-компоненты пишутся в проекте** на собственном токен-слое
   (`app/styles/index.css`): семантические токены вместо сырых цветов и размеров,
-  вендорные UI-киты (Material UI, shadcn, chakra…) не подключаются (rule `shared-ui`)
-- **Комментарии** — только WHY, кратко (rule `comments`)
+  вендорные UI-киты (Material UI, shadcn, chakra…) не подключаются (правило `shared-ui`)
+- **Комментарии** — только WHY, кратко (правило `comments`)
 
-## Git workflow
+## Git-процесс
 
 - **Conventional Commits**: `feat|fix|refactor|docs|test|chore|meta|perf|style`,
-  формат `<type>(<scope>)?: <subject>`, subject ≤ 72
+  формат `<type>(<scope>)?: <subject>`, subject ≤ 72, строки тела ≤ 100
 - **Push в `main` разрешён** (прямой или через PR); линейная история
 - Хуки ставит `pnpm install` (скрипт `prepare` — `lefthook install`), хук без lefthook — отказ:
   pre-commit — последовательно Biome и ESLint по staged, типы, Steiger, планы; commit-msg —
@@ -175,20 +208,21 @@ Claim «готово» и коммит — только когда:
   мутаций, флаг или шаг (`package.json#scripts`, `biome.jsonc`, `biome-plugins/`, `eslint.config.js`,
   `steiger.config.ts`, `tsconfig*.json`, `vitest.config.ts`, `e2e/playwright.config.ts`, `.size-limit.cjs`,
   `.commitlintrc.cjs`, `lefthook.yml`, `.lefthook/`, `scripts/`, `.gate-fixtures/`, `.claude/`) — только по явной
-  просьбе юзера
+  просьбе пользователя
 - Правка `docker/*`, `.npmrc`, `package.json#dependencies` без записи в `docs/stack/dependencies.md`
 - Удаление reference-слайсов вручную (это работа `/de-template`)
 - Изменение FSD-структуры (новый слой, переименование сегментов)
 
-Хуки не обходятся: пропуск pre-push — решение юзера, руками. Из сессии guard-хук
+Хуки не обходятся: пропуск pre-push — решение человека, руками. Из сессии guard-хук
 `.claude/hooks/guard-bash.sh` отказывает `git commit -n`, `--no-veri…`, force-push и `push --mirror`,
 `core.hooksPath`, переменным lefthook, `lefthook uninstall` и записи в `.git/hooks` и
 `lefthook-local` — и в теле `bash -c "…"`, `eval "…"`, `bash <<EOF`. Это страховка от удобного
 обхода, а не от обфускации: пределы перечислены в шапке хука, сценарии — `.gate-fixtures/guard.json`
 (`pnpm check:gate`); обходы и разрушительные команды закрывают ещё и deny-правила
 `.claude/settings.json` — по тексту команды целиком, поэтому сообщение коммита с такими словами идёт из
-файла (`git commit -F`). `.env`, `*.pem`, `*.key` не коммитятся (`.gitignore`, pre-push), инструменты
-Read и Edit к ним закрыты deny, Edit — и к `routeTree.gen.ts`, `.git/hooks`, `lefthook-local`.
+файла (`git commit -F`). `.env`, `.env.*` (кроме `.env*.example`), `.agent-session*`, `*.pem`, `*.key`
+не коммитятся (`.gitignore`, pre-push), инструменты Read и Edit к ним закрыты deny, Edit — и к
+`routeTree.gen.ts`, `.git/hooks`, `lefthook-local`.
 
 ## Долгосрочное знание
 
